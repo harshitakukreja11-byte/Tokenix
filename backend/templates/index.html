@@ -1,0 +1,1384 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Tokenix — Compiler Frontend Visualizer</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet"/>
+  <style>
+    /* ════════════════════════════════════════════════════════════
+       DESIGN TOKENS
+    ════════════════════════════════════════════════════════════ */
+    :root {
+      --bg:         #080b14;
+      --bg2:        #0d1121;
+      --panel:      #111827;
+      --panel2:     #161d2e;
+      --card:       #1a2236;
+      --border:     rgba(99,102,241,0.2);
+      --border2:    rgba(99,102,241,0.4);
+      --glow:       rgba(99,102,241,0.12);
+      --glow2:      rgba(6,182,212,0.1);
+
+      --violet:     #818cf8;
+      --violet2:    #6366f1;
+      --cyan:       #22d3ee;
+      --cyan2:      #06b6d4;
+      --green:      #34d399;
+      --rose:       #fb7185;
+      --amber:      #fbbf24;
+      --purple:     #c084fc;
+
+      --text:       #f1f5f9;
+      --text2:      #94a3b8;
+      --text3:      #475569;
+
+      --kw-color:   #c084fc;
+      --id-color:   #67e8f9;
+      --num-color:  #86efac;
+      --op-color:   #fcd34d;
+      --del-color:  #94a3b8;
+
+      --radius:     14px;
+      --radius-sm:  8px;
+      --radius-lg:  20px;
+    }
+
+    /* ════════════════════════════════════════════════════════════
+       RESET & BASE
+    ════════════════════════════════════════════════════════════ */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+
+    body {
+      min-height: 100vh;
+      font-family: 'Inter', sans-serif;
+      font-size: 14px;
+      color: var(--text);
+      background: var(--bg);
+      background-image:
+        radial-gradient(ellipse at 15% 0%,   rgba(99,102,241,0.12), transparent 50%),
+        radial-gradient(ellipse at 85% 100%,  rgba(6,182,212,0.08),  transparent 50%);
+      padding: 20px;
+      overflow-x: hidden;
+    }
+
+    /* ════════════════════════════════════════════════════════════
+       ANIMATED BG PARTICLES (CSS only)
+    ════════════════════════════════════════════════════════════ */
+    body::before {
+      content: '';
+      position: fixed; inset: 0; pointer-events: none; z-index: 0;
+      background-image:
+        radial-gradient(1px 1px at 20% 30%, rgba(99,102,241,0.4), transparent),
+        radial-gradient(1px 1px at 80% 60%, rgba(6,182,212,0.3), transparent),
+        radial-gradient(1px 1px at 50% 80%, rgba(192,132,252,0.3), transparent),
+        radial-gradient(1px 1px at 10% 70%, rgba(34,211,238,0.2), transparent);
+      animation: starDrift 30s linear infinite alternate;
+    }
+    @keyframes starDrift {
+      from { transform: translateY(0); }
+      to   { transform: translateY(-20px); }
+    }
+
+    /* ════════════════════════════════════════════════════════════
+       APP SHELL
+    ════════════════════════════════════════════════════════════ */
+    .app-shell {
+      max-width: 1400px;
+      margin: 0 auto;
+      position: relative; z-index: 1;
+      display: flex; flex-direction: column;
+      gap: 0;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      background: linear-gradient(160deg, rgba(255,255,255,0.025), rgba(255,255,255,0.008));
+      box-shadow:
+        0 0 0 1px rgba(99,102,241,0.08),
+        0 32px 80px rgba(0,0,0,0.6),
+        0 0 120px rgba(99,102,241,0.06);
+    }
+
+    /* ════════════════════════════════════════════════════════════
+       TOPBAR
+    ════════════════════════════════════════════════════════════ */
+    .topbar {
+      padding: 14px 20px;
+      background: rgba(255,255,255,0.02);
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 12px; flex-wrap: wrap;
+      position: relative; z-index: 10;
+    }
+
+    .brand {
+      display: flex; align-items: center; gap: 12px;
+      text-decoration: none; color: inherit;
+    }
+    .brand-icon {
+      width: 38px; height: 38px; border-radius: 12px;
+      background: linear-gradient(135deg, var(--violet2), var(--cyan2));
+      display: grid; place-items: center;
+      font-size: 1.1rem; font-weight: 700;
+      color: white; letter-spacing: -0.02em;
+      box-shadow: 0 0 20px rgba(99,102,241,0.45);
+      font-family: 'JetBrains Mono', monospace;
+      position: relative; overflow: hidden;
+    }
+    .brand-icon::after {
+      content: '';
+      position: absolute; inset: 0;
+      background: linear-gradient(135deg, transparent, rgba(255,255,255,0.1));
+    }
+    .brand-text { line-height: 1.2; }
+    .brand-name {
+      font-size: 1.05rem; font-weight: 700; letter-spacing: 0.06em;
+      background: linear-gradient(90deg, var(--violet), var(--cyan));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .brand-sub { font-size: 0.7rem; color: var(--text3); letter-spacing: 0.04em; }
+
+    /* ── Step pipeline tabs ── */
+    .pipeline {
+      display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+    }
+    .pipe-item { display: flex; align-items: center; gap: 6px; }
+    .pipe-sep { color: var(--text3); font-size: 0.75rem; }
+
+    .step-btn {
+      display: inline-flex; align-items: center; gap: 6px;
+      border: 1px solid rgba(255,255,255,0.1);
+      background: rgba(255,255,255,0.03);
+      color: var(--text2); border-radius: 100px;
+      padding: 6px 14px; font-size: 0.8rem; font-weight: 500;
+      cursor: pointer; transition: all 0.2s ease;
+      position: relative;
+    }
+    .step-btn .step-num {
+      width: 18px; height: 18px; border-radius: 50%;
+      background: rgba(255,255,255,0.08);
+      display: grid; place-items: center;
+      font-size: 0.7rem; font-weight: 600;
+      transition: all 0.2s;
+    }
+    .step-btn:hover:not(.locked) {
+      border-color: rgba(99,102,241,0.5);
+      color: var(--text); background: rgba(99,102,241,0.1);
+    }
+    .step-btn.active {
+      color: #fff; border-color: var(--violet);
+      background: linear-gradient(135deg, rgba(99,102,241,0.22), rgba(6,182,212,0.12));
+      box-shadow: 0 0 16px rgba(99,102,241,0.2), inset 0 0 0 1px rgba(99,102,241,0.3);
+    }
+    .step-btn.active .step-num {
+      background: linear-gradient(135deg, var(--violet2), var(--cyan2));
+      color: white;
+    }
+    .step-btn.done .step-num { background: rgba(52,211,153,0.3); color: var(--green); }
+    .step-btn.locked { opacity: 0.45; cursor: not-allowed; }
+
+    /* tooltip */
+    .tip-wrap { position: relative; display: inline-flex; }
+    .tip-icon {
+      width: 15px; height: 15px; border-radius: 50%;
+      border: 1px solid rgba(255,255,255,0.3);
+      display: grid; place-items: center;
+      font-size: 0.64rem; color: var(--text2); cursor: default;
+    }
+    .tip-icon::after {
+      content: attr(data-tip);
+      position: absolute; bottom: calc(100% + 8px); left: 50%;
+      transform: translateX(-50%);
+      background: #0d1121; border: 1px solid var(--border2);
+      border-radius: var(--radius-sm); padding: 8px 12px;
+      font-size: 0.72rem; line-height: 1.4; color: var(--text);
+      white-space: normal; width: 220px; text-align: left;
+      opacity: 0; pointer-events: none; transition: opacity 0.2s;
+      z-index: 50; box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+    }
+    .tip-icon:hover::after { opacity: 1; }
+
+    /* topbar actions */
+    .topbar-actions { display: flex; align-items: center; gap: 8px; }
+    .status-dot {
+      width: 7px; height: 7px; border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 6px var(--green);
+      animation: pulse-dot 2s ease-in-out infinite;
+    }
+    @keyframes pulse-dot { 0%,100%{opacity:1} 50%{opacity:0.4} }
+    .status-text { font-size: 0.72rem; color: var(--text3); }
+
+    /* ════════════════════════════════════════════════════════════
+       WORKSPACE
+    ════════════════════════════════════════════════════════════ */
+    .workspace {
+      display: grid; grid-template-columns: 1fr 1fr;
+      min-height: 600px;
+    }
+
+    /* ── Editor Panel ── */
+    .editor-panel {
+      border-right: 1px solid rgba(255,255,255,0.06);
+      padding: 0;
+      display: flex; flex-direction: column;
+    }
+    .panel-header {
+      padding: 12px 18px 10px;
+      display: flex; align-items: center; justify-content: space-between;
+      border-bottom: 1px solid rgba(255,255,255,0.05);
+    }
+    .panel-label {
+      display: flex; align-items: center; gap: 8px;
+      font-size: 0.72rem; text-transform: uppercase;
+      letter-spacing: 0.1em; color: var(--text3); font-weight: 600;
+    }
+    .panel-label-dot {
+      width: 6px; height: 6px; border-radius: 50%;
+      background: var(--cyan2);
+    }
+    .editor-actions { display: flex; gap: 6px; }
+    .ed-btn {
+      padding: 4px 10px; border-radius: 6px; font-size: 0.72rem;
+      border: 1px solid rgba(255,255,255,0.1);
+      background: rgba(255,255,255,0.04); color: var(--text2);
+      cursor: pointer; transition: all 0.2s;
+    }
+    .ed-btn:hover { border-color: rgba(99,102,241,0.4); color: var(--text); }
+
+    /* Code editor */
+    .editor-shell {
+      flex: 1; display: grid;
+      grid-template-columns: 50px 1fr;
+      background: #080e1a;
+      min-height: 520px;
+      position: relative; overflow: hidden;
+    }
+    .line-numbers {
+      padding: 16px 8px;
+      background: rgba(255,255,255,0.015);
+      border-right: 1px solid rgba(255,255,255,0.05);
+      color: var(--text3); font-family: 'JetBrains Mono', monospace;
+      font-size: 0.85rem; text-align: right;
+      user-select: none; overflow: hidden; line-height: 1.6;
+    }
+    .editor-stack {
+      position: relative; height: 100%; overflow: hidden;
+    }
+    .highlight-layer, .code-input {
+      position: absolute; inset: 0;
+      padding: 16px 14px; margin: 0; border: none; outline: none;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.88rem; line-height: 1.6;
+      white-space: pre; overflow: auto;
+      tab-size: 2;
+    }
+    .highlight-layer {
+      color: #cbd5e1; pointer-events: none; background: transparent;
+    }
+    .highlight-layer .kw  { color: var(--kw-color); font-weight: 600; }
+    .highlight-layer .num { color: var(--num-color); }
+    .highlight-layer .op  { color: var(--op-color); }
+    .code-input {
+      background: transparent; color: transparent;
+      caret-color: var(--cyan); resize: none;
+    }
+    .code-input::selection { background: rgba(99,102,241,0.3); }
+
+    /* ── Output Panel ── */
+    .output-panel {
+      display: flex; flex-direction: column;
+      background: linear-gradient(180deg, rgba(99,102,241,0.04), transparent 40%);
+    }
+    .output-body {
+      flex: 1; padding: 14px;
+      overflow: auto;
+    }
+
+    /* ════════════════════════════════════════════════════════════
+       FOOTER
+    ════════════════════════════════════════════════════════════ */
+    .footer {
+      padding: 12px 20px;
+      border-top: 1px solid rgba(255,255,255,0.06);
+      background: rgba(255,255,255,0.015);
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 12px; flex-wrap: wrap;
+    }
+    .btn-row { display: flex; align-items: center; gap: 8px; }
+
+    .btn {
+      border: none; border-radius: var(--radius-sm);
+      padding: 9px 18px; font-size: 0.82rem; font-weight: 600;
+      cursor: pointer; transition: all 0.2s ease;
+      display: inline-flex; align-items: center; gap: 6px;
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--violet2), #4f46e5);
+      color: #fff;
+      box-shadow: 0 8px 24px rgba(99,102,241,0.35);
+    }
+    .btn-primary:hover:not(:disabled) {
+      box-shadow: 0 12px 32px rgba(99,102,241,0.5);
+      transform: translateY(-1px);
+    }
+    .btn-ghost {
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.12);
+      color: var(--text2);
+    }
+    .btn-ghost:hover:not(:disabled) {
+      border-color: rgba(99,102,241,0.4); color: var(--text);
+      background: rgba(99,102,241,0.08);
+    }
+    .btn:disabled { opacity: 0.35; cursor: not-allowed; transform: none !important; box-shadow: none !important; }
+
+    .nav-indicator {
+      font-size: 0.8rem; color: var(--text3);
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: var(--radius-sm); padding: 6px 14px;
+    }
+
+    /* ════════════════════════════════════════════════════════════
+       OUTPUT STATES
+    ════════════════════════════════════════════════════════════ */
+    .placeholder {
+      min-height: 420px; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; text-align: center;
+      gap: 14px; color: var(--text2); padding: 24px;
+    }
+    .placeholder-icon {
+      width: 64px; height: 64px; border-radius: 20px;
+      background: rgba(99,102,241,0.1); border: 1px solid var(--border);
+      display: grid; place-items: center; font-size: 1.8rem;
+      margin-bottom: 4px;
+    }
+    .placeholder h3 { font-size: 1rem; color: var(--text); }
+    .placeholder p  { font-size: 0.82rem; color: var(--text3); max-width: 300px; line-height: 1.6; }
+
+    .loading-wrap {
+      min-height: 420px; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 20px;
+    }
+    .spinner-ring {
+      width: 52px; height: 52px; border-radius: 50%;
+      border: 3px solid rgba(255,255,255,0.08);
+      border-top-color: var(--violet);
+      border-right-color: var(--cyan);
+      animation: spin 0.9s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .loading-label { font-size: 0.85rem; color: var(--text2); }
+    .loading-steps { display: flex; gap: 8px; }
+    .loading-step {
+      font-size: 0.72rem; color: var(--text3);
+      padding: 3px 10px; border-radius: 100px;
+      border: 1px solid rgba(255,255,255,0.08);
+      background: rgba(255,255,255,0.03);
+    }
+    .loading-step.active {
+      color: var(--cyan); border-color: rgba(6,182,212,0.4);
+      background: rgba(6,182,212,0.08);
+      animation: blink-step 0.8s ease-in-out infinite;
+    }
+    @keyframes blink-step { 0%,100%{opacity:1} 50%{opacity:0.5} }
+
+    .error-banner {
+      border: 1px solid rgba(251,113,133,0.4);
+      background: rgba(127,29,60,0.18);
+      color: #fecdd3; border-radius: var(--radius); padding: 14px;
+      margin-bottom: 14px; font-size: 0.88rem; line-height: 1.6;
+      display: flex; gap: 10px; align-items: flex-start;
+      animation: fadeSlideIn 0.3s ease;
+    }
+    .error-icon { font-size: 1.1rem; flex-shrink: 0; }
+
+    @keyframes fadeSlideIn {
+      from { opacity: 0; transform: translateY(-6px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ════════════════════════════════════════════════════════════
+       LEXICAL TABLE
+    ════════════════════════════════════════════════════════════ */
+    .token-table-wrap {
+      border: 1px solid rgba(255,255,255,0.07);
+      border-radius: var(--radius); overflow: hidden;
+      background: rgba(255,255,255,0.015);
+    }
+    .token-table {
+      width: 100%; border-collapse: collapse;
+      font-family: 'JetBrains Mono', monospace; font-size: 0.82rem;
+    }
+    .token-table th {
+      padding: 10px 14px; text-align: left;
+      background: rgba(99,102,241,0.1);
+      border-bottom: 1px solid rgba(255,255,255,0.07);
+      font-size: 0.7rem; text-transform: uppercase;
+      letter-spacing: 0.1em; color: var(--text2); font-weight: 600;
+    }
+    .token-table td {
+      padding: 9px 14px;
+      border-bottom: 1px solid rgba(255,255,255,0.04);
+    }
+    .token-row {
+      opacity: 0; transform: translateX(-8px);
+      animation: rowIn 0.35s ease forwards;
+      transition: background 0.15s;
+    }
+    .token-row:hover { background: rgba(255,255,255,0.02); }
+    .token-row:last-child td { border-bottom: none; }
+    @keyframes rowIn {
+      to { opacity: 1; transform: translateX(0); }
+    }
+
+    .badge {
+      display: inline-block; border-radius: 100px;
+      padding: 2px 9px; font-size: 0.7rem; font-weight: 600;
+      letter-spacing: 0.04em; text-transform: uppercase;
+    }
+    .type-keyword   { background: rgba(192,132,252,0.18); color: var(--purple); border: 1px solid rgba(192,132,252,0.3); }
+    .type-identifier{ background: rgba(34,211,238,0.15);  color: var(--cyan);   border: 1px solid rgba(34,211,238,0.25); }
+    .type-number    { background: rgba(52,211,153,0.15);  color: var(--green);  border: 1px solid rgba(52,211,153,0.25); }
+    .type-operator  { background: rgba(251,191,36,0.15);  color: var(--amber);  border: 1px solid rgba(251,191,36,0.25); }
+    .type-delimiter { background: rgba(148,163,184,0.12); color: var(--text2);  border: 1px solid rgba(148,163,184,0.2); }
+    .type-unknown   { background: rgba(251,113,133,0.15); color: var(--rose);   border: 1px solid rgba(251,113,133,0.25); }
+
+    .table-summary {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 10px 14px 12px;
+      font-size: 0.78rem; color: var(--text3);
+    }
+    .summary-count {
+      display: flex; gap: 10px;
+    }
+    .cnt-badge {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 3px 9px; border-radius: 100px;
+      font-size: 0.7rem; background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+
+    /* ════════════════════════════════════════════════════════════
+       PARSE TREE
+    ════════════════════════════════════════════════════════════ */
+    .tree-toolbar {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; flex-wrap: wrap; margin-bottom: 12px;
+      padding: 10px 14px;
+      background: rgba(255,255,255,0.02);
+      border: 1px solid rgba(255,255,255,0.07);
+      border-radius: var(--radius-sm);
+    }
+    .tree-hint { font-size: 0.78rem; color: var(--text3); }
+    .tree-hint span { color: var(--cyan); }
+    .tree-controls { display: flex; align-items: center; gap: 8px; }
+    .zoom-btn {
+      width: 28px; height: 28px; border-radius: 8px;
+      border: 1px solid rgba(255,255,255,0.12);
+      background: rgba(255,255,255,0.05); color: var(--text);
+      cursor: pointer; display: grid; place-items: center;
+      font-size: 0.95rem; transition: all 0.2s;
+    }
+    .zoom-btn:hover { border-color: rgba(99,102,241,0.5); background: rgba(99,102,241,0.1); }
+    .zoom-label { font-size: 0.78rem; color: var(--text2); min-width: 44px; text-align: center; font-family: 'JetBrains Mono', monospace; }
+    .zoom-range { width: 90px; accent-color: var(--cyan2); }
+
+    .tree-canvas-wrap {
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: var(--radius);
+      background: rgba(8,11,20,0.7);
+      overflow: auto; padding: 8px;
+      min-height: 400px; max-height: 500px;
+      cursor: grab; user-select: none;
+    }
+    .tree-canvas-wrap.grabbing { cursor: grabbing; }
+
+    /* SVG tree nodes */
+    .tree-link   { stroke: rgba(129,140,248,0.35); stroke-width: 1.5; fill: none; }
+    .tree-node-g { cursor: pointer; }
+    .tree-node-g rect {
+      rx: 10; ry: 10; stroke-width: 1.4;
+      transition: filter 0.2s;
+    }
+    .tree-node-g text {
+      fill: #e2e8f0; font-family: 'JetBrains Mono', monospace;
+      font-size: 11.5px; pointer-events: none;
+    }
+    .tree-node-g.root rect { fill: rgba(99,102,241,0.28); stroke: rgba(129,140,248,0.9); }
+    .tree-node-g.mid  rect { fill: rgba(6,182,212,0.18);  stroke: rgba(34,211,238,0.65); }
+    .tree-node-g.leaf rect { fill: rgba(255,255,255,0.05); stroke: rgba(255,255,255,0.2); }
+    .tree-node-g:hover rect { filter: brightness(1.35); }
+    .tree-node-g.selected rect { stroke: var(--amber) !important; stroke-width: 2.2; }
+
+    .node-inspector {
+      margin-top: 10px; padding: 10px 14px;
+      border: 1px solid rgba(251,191,36,0.25);
+      border-radius: var(--radius-sm);
+      background: rgba(251,191,36,0.06);
+      font-size: 0.8rem; color: var(--amber);
+      min-height: 36px; font-family: 'JetBrains Mono', monospace;
+    }
+
+    /* ════════════════════════════════════════════════════════════
+       SEMANTIC / SYMBOL TABLE
+    ════════════════════════════════════════════════════════════ */
+    .sem-summary-bar {
+      display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+      margin-bottom: 14px; padding: 12px 16px;
+      background: rgba(255,255,255,0.025);
+      border: 1px solid rgba(255,255,255,0.07);
+      border-radius: var(--radius-sm);
+    }
+    .sem-stat {
+      display: flex; flex-direction: column; align-items: center;
+      gap: 2px; padding: 0 14px;
+      border-right: 1px solid rgba(255,255,255,0.07);
+    }
+    .sem-stat:last-child { border-right: none; }
+    .sem-stat-num { font-size: 1.4rem; font-weight: 700; line-height: 1; color: var(--violet); }
+    .sem-stat-label { font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--text3); }
+
+    .sym-table-wrap {
+      border: 1px solid rgba(255,255,255,0.07);
+      border-radius: var(--radius); overflow: hidden;
+      background: rgba(255,255,255,0.01);
+    }
+    .sym-table {
+      width: 100%; border-collapse: collapse;
+      font-family: 'JetBrains Mono', monospace; font-size: 0.8rem;
+      min-width: 640px;
+    }
+    .sym-table th {
+      padding: 10px 12px; text-align: left;
+      background: rgba(99,102,241,0.1);
+      border-bottom: 1px solid rgba(255,255,255,0.07);
+      font-size: 0.68rem; text-transform: uppercase;
+      letter-spacing: 0.1em; color: var(--text2); font-weight: 600;
+    }
+    .sym-table td {
+      padding: 9px 12px; border-bottom: 1px solid rgba(255,255,255,0.04);
+    }
+    .sym-row {
+      opacity: 0; transform: translateY(6px);
+      animation: rowIn 0.3s ease forwards;
+    }
+    .sym-row:hover { background: rgba(255,255,255,0.02); }
+    .sym-row:last-child td { border-bottom: none; }
+
+    .sym-pill {
+      display: inline-block; border-radius: 100px;
+      padding: 2px 9px; font-size: 0.7rem;
+    }
+    .sym-pill.type  { background: rgba(34,211,238,0.12); color: var(--cyan);   border: 1px solid rgba(34,211,238,0.25); }
+    .sym-pill.yes   { background: rgba(52,211,153,0.12); color: var(--green);  border: 1px solid rgba(52,211,153,0.25); }
+    .sym-pill.no    { background: rgba(251,191,36,0.12); color: var(--amber);  border: 1px solid rgba(251,191,36,0.25); }
+    .sym-pill.scope { background: rgba(99,102,241,0.1);  color: var(--violet); border: 1px solid rgba(99,102,241,0.25); }
+
+    /* ════════════════════════════════════════════════════════════
+       TOAST
+    ════════════════════════════════════════════════════════════ */
+    .toast {
+      position: fixed; right: 24px; top: 24px; z-index: 200;
+      background: rgba(15,18,35,0.95); border: 1px solid rgba(251,113,133,0.5);
+      color: #fecdd3; padding: 12px 16px; border-radius: var(--radius-sm);
+      display: flex; align-items: center; gap: 10px;
+      box-shadow: 0 12px 32px rgba(0,0,0,0.4);
+      opacity: 0; transform: translateY(-10px); pointer-events: none;
+      transition: all 0.25s ease; font-size: 0.85rem; max-width: 360px;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); pointer-events: auto; }
+
+    /* ════════════════════════════════════════════════════════════
+       PRI AI CHAT
+    ════════════════════════════════════════════════════════════ */
+    .pri-fab {
+      position: fixed; right: 24px; bottom: 24px;
+      width: 54px; height: 54px; border-radius: 50%;
+      border: none; cursor: pointer; z-index: 100;
+      background: linear-gradient(135deg, var(--violet2), var(--cyan2));
+      color: white; font-size: 1.35rem;
+      box-shadow: 0 8px 24px rgba(99,102,241,0.45);
+      transition: transform 0.25s, box-shadow 0.25s;
+      animation: fabFloat 3s ease-in-out infinite;
+    }
+    .pri-fab:hover { transform: scale(1.1); box-shadow: 0 12px 32px rgba(99,102,241,0.6); }
+    @keyframes fabFloat { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-5px)} }
+
+    .pri-chat {
+      position: fixed; right: 24px; bottom: 90px;
+      width: 360px; max-height: 540px;
+      background: var(--panel); border: 1px solid var(--border2);
+      border-radius: var(--radius-lg); overflow: hidden;
+      display: none; flex-direction: column;
+      z-index: 99; box-shadow: 0 24px 64px rgba(0,0,0,0.5);
+      animation: chatOpen 0.3s ease;
+    }
+    .pri-chat.open { display: flex; }
+    @keyframes chatOpen {
+      from { opacity: 0; transform: translateY(16px) scale(0.96); }
+      to   { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    .pri-header {
+      padding: 14px 16px;
+      background: linear-gradient(135deg, rgba(99,102,241,0.2), rgba(6,182,212,0.1));
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .pri-brand { display: flex; align-items: center; gap: 10px; }
+    .pri-avatar {
+      width: 38px; height: 38px; border-radius: 50%;
+      background: linear-gradient(135deg, var(--violet2), var(--cyan2));
+      display: grid; place-items: center; font-size: 1.1rem;
+      box-shadow: 0 0 12px rgba(99,102,241,0.4);
+    }
+    .pri-name { font-size: 0.9rem; font-weight: 600; }
+    .pri-status { font-size: 0.68rem; color: var(--green); }
+    .pri-close {
+      background: none; border: none; color: var(--text2);
+      font-size: 1.1rem; cursor: pointer; padding: 4px;
+      border-radius: 6px; transition: color 0.2s;
+    }
+    .pri-close:hover { color: var(--text); }
+
+    .pri-messages {
+      padding: 14px; overflow-y: auto; flex: 1;
+      display: flex; flex-direction: column; gap: 10px;
+      background: var(--bg2);
+    }
+    .pri-bubble {
+      padding: 10px 13px; border-radius: 14px;
+      max-width: 88%; line-height: 1.55; font-size: 0.84rem;
+      animation: bubbleIn 0.25s ease;
+    }
+    @keyframes bubbleIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    .pri-bot {
+      align-self: flex-start;
+      background: rgba(99,102,241,0.12);
+      border: 1px solid rgba(99,102,241,0.25);
+      border-bottom-left-radius: 4px;
+    }
+    .pri-user {
+      align-self: flex-end;
+      background: rgba(6,182,212,0.12);
+      border: 1px solid rgba(6,182,212,0.25);
+      border-bottom-right-radius: 4px;
+    }
+
+    .typing-dots { display: flex; gap: 4px; align-items: center; padding: 4px 0; }
+    .typing-dots span {
+      width: 7px; height: 7px; border-radius: 50%;
+      background: var(--text3); animation: typeDot 1.2s infinite;
+    }
+    .typing-dots span:nth-child(2) { animation-delay: 0.2s; }
+    .typing-dots span:nth-child(3) { animation-delay: 0.4s; }
+    @keyframes typeDot { 0%,80%,100%{transform:scale(0.6);opacity:0.4} 40%{transform:scale(1);opacity:1} }
+
+    .pri-input-bar {
+      padding: 12px; display: flex; gap: 8px;
+      background: var(--panel); border-top: 1px solid var(--border);
+    }
+    .pri-input {
+      flex: 1; padding: 9px 12px; border-radius: 10px;
+      border: 1px solid rgba(255,255,255,0.1);
+      background: rgba(255,255,255,0.05);
+      color: var(--text); font-size: 0.82rem; outline: none;
+      transition: border-color 0.2s;
+    }
+    .pri-input:focus { border-color: var(--violet); }
+    .pri-send {
+      border: none; border-radius: 10px;
+      padding: 0 16px; cursor: pointer;
+      background: linear-gradient(135deg, var(--violet2), var(--cyan2));
+      color: white; font-weight: 600; font-size: 0.8rem;
+      transition: opacity 0.2s;
+    }
+    .pri-send:hover { opacity: 0.85; }
+
+    /* ════════════════════════════════════════════════════════════
+       RESPONSIVE
+    ════════════════════════════════════════════════════════════ */
+    @media (max-width: 900px) {
+      body { padding: 10px; }
+      .workspace { grid-template-columns: 1fr; }
+      .editor-panel { border-right: none; border-bottom: 1px solid rgba(255,255,255,0.06); }
+      .editor-shell { min-height: 320px; }
+      .pri-chat { width: calc(100vw - 32px); }
+    }
+  </style>
+</head>
+<body>
+
+<!-- Toast -->
+<div class="toast" id="toast">
+  <span>⚠</span>
+  <span id="toastMsg"></span>
+</div>
+
+<!-- Pri FAB -->
+<button class="pri-fab" id="priFab" onclick="togglePri()" title="Ask Pri AI">🤖</button>
+
+<!-- Pri Chat -->
+<div class="pri-chat" id="priChat">
+  <div class="pri-header">
+    <div class="pri-brand">
+      <div class="pri-avatar">🤖</div>
+      <div>
+        <div class="pri-name">Pri AI Assistant</div>
+        <div class="pri-status">● Online</div>
+      </div>
+    </div>
+    <button class="pri-close" onclick="togglePri()">✕</button>
+  </div>
+  <div class="pri-messages" id="priMessages"></div>
+  <div class="pri-input-bar">
+    <input id="priInput" class="pri-input" placeholder="Ask about compiler phases..." onkeydown="if(event.key==='Enter')sendPri()"/>
+    <button class="pri-send" onclick="sendPri()">Send</button>
+  </div>
+</div>
+
+<!-- App Shell -->
+<div class="app-shell">
+
+  <!-- TOPBAR -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon">TX</div>
+      <div class="brand-text">
+        <div class="brand-name">TOKENIX</div>
+        <div class="brand-sub">Compiler Frontend Visualizer</div>
+      </div>
+    </div>
+
+    <nav class="pipeline" id="pipeline"></nav>
+
+    <div class="topbar-actions">
+      <div class="status-dot"></div>
+      <span class="status-text">Flask Ready</span>
+    </div>
+  </header>
+
+  <!-- WORKSPACE -->
+  <main class="workspace">
+
+    <!-- Editor -->
+    <section class="editor-panel">
+      <div class="panel-header">
+        <div class="panel-label">
+          <div class="panel-label-dot"></div>
+          Code Editor
+        </div>
+        <div class="editor-actions">
+          <button class="ed-btn" onclick="clearEditor()">Clear</button>
+          <button class="ed-btn" onclick="loadSample()">Sample</button>
+        </div>
+      </div>
+      <div class="editor-shell">
+        <div class="line-numbers" id="lineNums">1</div>
+        <div class="editor-stack">
+          <pre class="highlight-layer" id="hlLayer"></pre>
+          <textarea class="code-input" id="codeInput" spellcheck="false" autocorrect="off" autocapitalize="off"></textarea>
+        </div>
+      </div>
+    </section>
+
+    <!-- Output -->
+    <section class="output-panel">
+      <div class="panel-header">
+        <div class="panel-label">
+          <div class="panel-label-dot" style="background:var(--violet)"></div>
+          Analysis Output
+        </div>
+      </div>
+      <div class="output-body" id="outputBody">
+        <div class="placeholder">
+          <div class="placeholder-icon">⚡</div>
+          <h3>Ready to Analyze</h3>
+          <p>Enter your code in the editor and click <strong>Analyze</strong> to run all compiler frontend stages.</p>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- FOOTER -->
+  <footer class="footer">
+    <div class="btn-row">
+      <button class="btn btn-primary" id="analyzeBtn" onclick="runAnalysis()">
+        ▶ Analyze
+      </button>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-ghost" id="prevBtn" disabled onclick="navigate(-1)">← Prev</button>
+      <div class="nav-indicator" id="navIndicator">1 / 3</div>
+      <button class="btn btn-ghost" id="nextBtn" disabled onclick="navigate(1)">Next →</button>
+    </div>
+  </footer>
+
+</div><!-- /app-shell -->
+
+<script>
+/* ══════════════════════════════════════════════════════════════
+   CONSTANTS & STATE
+══════════════════════════════════════════════════════════════ */
+const STEPS = [
+  { id:1, label:'Lexical',  tip:'Breaks source code into a stream of classified tokens — keywords, identifiers, numbers, operators, delimiters.' },
+  { id:2, label:'Syntax',   tip:'Checks grammar rules and builds a hierarchical parse tree representing the program structure.' },
+  { id:3, label:'Semantic', tip:'Validates meaning: declarations, type compatibility, initialization, and variable usage.' },
+];
+
+const SAMPLE = [
+  'int x;',
+  'int y;',
+  'float result;',
+  'x = 10;',
+  'y = 0;',
+  'result = x + y;',
+  'if (x > y) {',
+  '    result = x - y;',
+  '} else {',
+  '    result = y - x;',
+  '}',
+].join('\n');
+
+let state = {
+  step: 1,
+  data: null,
+  ready: false,
+  loading: false,
+};
+
+/* ══════════════════════════════════════════════════════════════
+   DOM REFS
+══════════════════════════════════════════════════════════════ */
+const codeInput   = document.getElementById('codeInput');
+const hlLayer     = document.getElementById('hlLayer');
+const lineNums    = document.getElementById('lineNums');
+const outputBody  = document.getElementById('outputBody');
+const analyzeBtn  = document.getElementById('analyzeBtn');
+const prevBtn     = document.getElementById('prevBtn');
+const nextBtn     = document.getElementById('nextBtn');
+const navIndicator= document.getElementById('navIndicator');
+const pipeline    = document.getElementById('pipeline');
+const toast       = document.getElementById('toast');
+const toastMsg    = document.getElementById('toastMsg');
+
+/* ══════════════════════════════════════════════════════════════
+   EDITOR
+══════════════════════════════════════════════════════════════ */
+function esc(t) {
+  return t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+function highlight(code) {
+  return esc(code)
+    .replace(/\b(int|float|if|else|return|while|for|void|char|double)\b/g, '<span class="kw">$1</span>')
+    .replace(/\b(\d+(\.\d+)?)\b/g, '<span class="num">$1</span>');
+}
+function syncEditor() {
+  const v = codeInput.value || '';
+  const lines = Math.max(1, v.split('\n').length);
+  lineNums.innerHTML = Array.from({length: lines}, (_,i) => i+1).join('<br>');
+  hlLayer.innerHTML  = highlight(v) + '\n';
+}
+function syncScroll() {
+  hlLayer.scrollTop = codeInput.scrollTop;
+  hlLayer.scrollLeft = codeInput.scrollLeft;
+  lineNums.scrollTop = codeInput.scrollTop;
+}
+function clearEditor()  { codeInput.value = ''; syncEditor(); }
+function loadSample()   { codeInput.value = SAMPLE; syncEditor(); }
+
+codeInput.addEventListener('input',  syncEditor);
+codeInput.addEventListener('scroll', syncScroll);
+codeInput.addEventListener('keydown', e => {
+  if (e.key === 'Tab') {
+    e.preventDefault();
+    const s = codeInput.selectionStart, end = codeInput.selectionEnd;
+    codeInput.value = codeInput.value.substring(0,s) + '  ' + codeInput.value.substring(end);
+    codeInput.selectionStart = codeInput.selectionEnd = s + 2;
+    syncEditor();
+  }
+});
+
+/* ══════════════════════════════════════════════════════════════
+   PIPELINE TABS
+══════════════════════════════════════════════════════════════ */
+function buildPipeline() {
+  pipeline.innerHTML = '';
+  STEPS.forEach((step, i) => {
+    const wrap = document.createElement('div');
+    wrap.className = 'pipe-item';
+
+    const btn = document.createElement('button');
+    btn.className = 'step-btn';
+    const isDone   = state.ready && step.id < state.step;
+    const isActive = state.ready && step.id === state.step;
+    if (!state.ready) btn.classList.add('locked');
+    if (isDone)   btn.classList.add('done');
+    if (isActive) btn.classList.add('active');
+
+    btn.innerHTML = `<span class="step-num">${isDone ? '✓' : step.id}</span>${step.label}<span class="tip-icon" data-tip="${step.tip}">?</span>`;
+    btn.addEventListener('click', () => {
+      if (!state.ready) return;
+      state.step = step.id;
+      buildPipeline(); updateControls(); renderOutput();
+    });
+
+    wrap.appendChild(btn);
+    if (i < STEPS.length - 1) {
+      const sep = document.createElement('span');
+      sep.className = 'pipe-sep'; sep.textContent = '→';
+      wrap.appendChild(sep);
+    }
+    pipeline.appendChild(wrap);
+  });
+}
+
+/* ══════════════════════════════════════════════════════════════
+   CONTROLS
+══════════════════════════════════════════════════════════════ */
+function updateControls() {
+  navIndicator.textContent = `${state.step} / 3`;
+  prevBtn.disabled = !state.ready || state.step === 1;
+  nextBtn.disabled = !state.ready || state.step === 3;
+  analyzeBtn.disabled = state.loading;
+  analyzeBtn.textContent = state.loading ? '⏳ Analyzing…' : '▶ Analyze';
+}
+
+function navigate(dir) {
+  if (!state.ready) return;
+  state.step = Math.min(3, Math.max(1, state.step + dir));
+  buildPipeline(); updateControls(); renderOutput();
+}
+
+/* ══════════════════════════════════════════════════════════════
+   TOAST
+══════════════════════════════════════════════════════════════ */
+function showToast(msg, dur=4000) {
+  toastMsg.textContent = msg;
+  toast.classList.add('show');
+  setTimeout(() => toast.classList.remove('show'), dur);
+}
+
+/* ══════════════════════════════════════════════════════════════
+   RENDER: PLACEHOLDER / LOADING
+══════════════════════════════════════════════════════════════ */
+function renderPlaceholder() {
+  outputBody.innerHTML = `
+    <div class="placeholder">
+      <div class="placeholder-icon">⚡</div>
+      <h3>Ready to Analyze</h3>
+      <p>Enter your code and click <strong>Analyze</strong> to run all compiler frontend stages.</p>
+    </div>`;
+}
+
+function renderLoading() {
+  outputBody.innerHTML = `
+    <div class="loading-wrap">
+      <div class="spinner-ring"></div>
+      <div class="loading-label">Running compiler frontend stages…</div>
+      <div class="loading-steps">
+        <span class="loading-step active">Lexical</span>
+        <span class="loading-step">Syntax</span>
+        <span class="loading-step">Semantic</span>
+      </div>
+    </div>`;
+
+  // animate steps
+  let i = 0;
+  const dots = outputBody.querySelectorAll('.loading-step');
+  const iv = setInterval(() => {
+    dots.forEach(d => d.classList.remove('active'));
+    if (dots[i]) dots[i].classList.add('active');
+    i = (i+1) % dots.length;
+  }, 600);
+  outputBody._loadingInterval = iv;
+}
+
+function clearLoadingInterval() {
+  if (outputBody._loadingInterval) {
+    clearInterval(outputBody._loadingInterval);
+    outputBody._loadingInterval = null;
+  }
+}
+
+function renderErrorState(msg) {
+  outputBody.innerHTML = `
+    <div class="error-banner">
+      <span class="error-icon">⚠️</span>
+      <div><strong>Analysis failed:</strong> ${esc(msg)}<br>
+      <span style="font-size:0.78rem;color:#f9a8d4;margin-top:4px;display:block">Fix the source code and click Analyze again.</span></div>
+    </div>`;
+}
+
+/* ══════════════════════════════════════════════════════════════
+   RENDER: LEXICAL
+══════════════════════════════════════════════════════════════ */
+function renderLexical() {
+  const tokens = (state.data && state.data.lexical) || [];
+  if (!tokens.length) {
+    outputBody.innerHTML = '<div class="placeholder"><div class="placeholder-icon">🔍</div><h3>No Tokens Found</h3><p>Try entering some valid code like <code style="color:var(--cyan)">int x = 5;</code></p></div>';
+    return;
+  }
+
+  const counts = {};
+  tokens.forEach(t => { counts[t.type] = (counts[t.type]||0)+1; });
+  const countBadges = Object.entries(counts).map(([type,n]) =>
+    `<span class="cnt-badge"><span class="badge type-${type.toLowerCase()}">${type}</span> ${n}</span>`).join('');
+
+  const rows = tokens.map((t, i) => `
+    <tr class="token-row" style="animation-delay:${i*25}ms">
+      <td style="color:var(--text3)">${i+1}</td>
+      <td style="color:var(--text);font-weight:500">${esc(t.token)}</td>
+      <td><span class="badge type-${(t.type||'').toLowerCase()}">${t.type}</span></td>
+      <td style="color:var(--text3)">${t.line}</td>
+    </tr>`).join('');
+
+  outputBody.innerHTML = `
+    <div class="table-summary">
+      <span style="color:var(--text2)">${tokens.length} tokens found</span>
+      <div class="summary-count">${countBadges}</div>
+    </div>
+    <div class="token-table-wrap">
+      <table class="token-table">
+        <thead><tr><th>#</th><th>Token</th><th>Type</th><th>Line</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>`;
+}
+
+/* ══════════════════════════════════════════════════════════════
+   RENDER: PARSE TREE
+══════════════════════════════════════════════════════════════ */
+function layoutTree(tree) {
+  const hGap=136, vGap=90, bW=130, bH=42, mX=72, mY=32;
+  const nodes=[], links=[];
+  let cur=0, maxDepth=0, uid=0;
+
+  function walk(node, depth, parentId=null) {
+    maxDepth = Math.max(maxDepth, depth);
+    const children = Array.isArray(node.children) ? node.children : [];
+    const id = uid++;
+    let xc;
+    if (!children.length) { xc = mX + cur*hGap; cur++; }
+    else {
+      const cc = children.map(c => walk(c, depth+1, id));
+      xc = cc.reduce((s,v)=>s+v,0)/cc.length;
+    }
+    const yc = mY + depth*vGap;
+    nodes.push({ id, label: String(node.name||'').replace(':',' '), depth,
+      isRoot: depth===0, hasChildren: children.length>0,
+      x:xc, y:yc, w:bW, h:bH });
+    if (parentId !== null) links.push({ p:parentId, c:id });
+    return xc;
+  }
+  walk(tree,0);
+  const W = Math.max(700, mX*2 + Math.max(1,cur-1)*hGap + bW);
+  const H = Math.max(340, mY*2 + maxDepth*vGap + bH + 24);
+  const rootNode = nodes.find(n=>n.isRoot)||nodes[0];
+  return { nodes, links, W, H, rootX: rootNode?.x??W/2 };
+}
+
+function buildTreeSvg(tree) {
+  const { nodes, links, W, H, rootX } = layoutTree(tree);
+  const nm = new Map(nodes.map(n=>[n.id,n]));
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(NS,'svg');
+  svg.setAttribute('width', W); svg.setAttribute('height', H);
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.id = 'treeSvg';
+
+  links.forEach(l => {
+    const p = nm.get(l.p), c = nm.get(l.c);
+    if (!p||!c) return;
+    const path = document.createElementNS(NS,'path');
+    const py = p.y+p.h/2, cy = c.y-c.h/2;
+    path.setAttribute('class','tree-link');
+    path.setAttribute('d', `M${p.x} ${py} C${p.x} ${py+28},${c.x} ${cy-28},${c.x} ${cy}`);
+    svg.appendChild(path);
+  });
+
+  nodes.forEach(n => {
+    const g = document.createElementNS(NS,'g');
+    g.setAttribute('class', `tree-node-g ${n.isRoot?'root':n.hasChildren?'mid':'leaf'}`);
+    g.setAttribute('transform', `translate(${n.x-n.w/2} ${n.y-n.h/2})`);
+    g.setAttribute('data-label', n.label);
+
+    const rect = document.createElementNS(NS,'rect');
+    rect.setAttribute('width',n.w); rect.setAttribute('height',n.h);
+    rect.setAttribute('rx',10); rect.setAttribute('ry',10);
+
+    const text = document.createElementNS(NS,'text');
+    text.setAttribute('x', n.w/2); text.setAttribute('y', n.h/2+4);
+    text.setAttribute('text-anchor','middle');
+    text.textContent = n.label.length > 14 ? n.label.slice(0,12)+'…' : n.label;
+
+    g.appendChild(rect); g.appendChild(text);
+    g.addEventListener('click', () => {
+      svg.querySelectorAll('.selected').forEach(el=>el.classList.remove('selected'));
+      g.classList.add('selected');
+      const ins = document.getElementById('nodeInspector');
+      if (ins) ins.textContent = `Node: ${n.label}  |  Depth: ${n.depth}  |  ${n.isRoot?'Root':n.hasChildren?'Internal':'Leaf'}`;
+    });
+    svg.appendChild(g);
+  });
+  return { svg, rootX, W, H };
+}
+
+function renderSyntax() {
+  const tree = state.data?.syntax?.tree;
+  if (!tree) {
+    outputBody.innerHTML = '<div class="placeholder"><div class="placeholder-icon">🌳</div><h3>No Parse Tree</h3><p>Make sure your code is syntactically valid.</p></div>';
+    return;
+  }
+
+  outputBody.innerHTML = `
+    <div class="tree-toolbar">
+      <span class="tree-hint">🖱 <span>Drag</span> to pan · Scroll to zoom · <span>Click node</span> to inspect</span>
+      <div class="tree-controls">
+        <button class="zoom-btn" id="zoomOut">-</button>
+        <span class="zoom-label" id="zoomLabel">100%</span>
+        <button class="zoom-btn" id="zoomIn">+</button>
+        <input type="range" min="50" max="180" value="100" class="zoom-range" id="zoomRange"/>
+        <button class="zoom-btn" id="zoomReset" title="Reset">⌖</button>
+      </div>
+    </div>
+    <div class="tree-canvas-wrap" id="treeWrap"></div>
+    <div class="node-inspector" id="nodeInspector">Click a node to inspect it</div>`;
+
+  const wrap = document.getElementById('treeWrap');
+  const zoomLabel = document.getElementById('zoomLabel');
+  const zoomRange = document.getElementById('zoomRange');
+  const { svg, rootX, W } = buildTreeSvg(tree);
+  wrap.appendChild(svg);
+
+  let zoom = 1;
+  function applyZoom(z, mode='preserve') {
+    const prev = zoom;
+    zoom = Math.min(1.8, Math.max(0.4, z));
+    svg.setAttribute('width',  W*zoom);
+    svg.setAttribute('height', parseInt(svg.getAttribute('height'))/prev*zoom || 300);
+    zoomLabel.textContent = Math.round(zoom*100)+'%';
+    zoomRange.value = Math.round(zoom*100);
+    if (mode==='root') { wrap.scrollLeft = Math.max(0, rootX*zoom - wrap.clientWidth/2); wrap.scrollTop=0; }
+    else { wrap.scrollLeft *= zoom/prev; }
+  }
+
+  requestAnimationFrame(() => { wrap.scrollLeft = Math.max(0, rootX - wrap.clientWidth/2); });
+
+  document.getElementById('zoomOut')  .addEventListener('click',()=>applyZoom(zoom-0.12));
+  document.getElementById('zoomIn')   .addEventListener('click',()=>applyZoom(zoom+0.12));
+  document.getElementById('zoomReset').addEventListener('click',()=>applyZoom(1,'root'));
+  zoomRange.addEventListener('input', ()=>applyZoom(+zoomRange.value/100));
+
+  // Drag to pan
+  let drag=false, sx=0, sy=0, sl=0, st=0;
+  wrap.addEventListener('mousedown', e => {
+    if (e.button!==0) return;
+    drag=true; wrap.classList.add('grabbing');
+    sx=e.clientX; sy=e.clientY; sl=wrap.scrollLeft; st=wrap.scrollTop;
+    e.preventDefault();
+  });
+  window.addEventListener('mouseup', ()=>{ drag=false; wrap.classList.remove('grabbing'); });
+  window.addEventListener('mousemove', e => {
+    if (!drag) return;
+    wrap.scrollLeft = sl-(e.clientX-sx);
+    wrap.scrollTop  = st-(e.clientY-sy);
+  });
+
+  // Wheel zoom
+  wrap.addEventListener('wheel', e => {
+    e.preventDefault();
+    applyZoom(zoom + (e.deltaY > 0 ? -0.08 : 0.08));
+  }, { passive:false });
+}
+
+/* ══════════════════════════════════════════════════════════════
+   RENDER: SEMANTIC
+══════════════════════════════════════════════════════════════ */
+function renderSemantic() {
+  const symbols = state.data?.symbol_table || [];
+  if (!symbols.length) {
+    outputBody.innerHTML = '<div class="placeholder"><div class="placeholder-icon">📋</div><h3>No Symbols</h3><p>Add variable declarations like <code style="color:var(--cyan)">int x;</code> to build a symbol table.</p></div>';
+    return;
+  }
+
+  const initYes = symbols.filter(s=>String(s.initialized).toLowerCase()==='yes').length;
+  const initNo  = symbols.length - initYes;
+  const scopes  = [...new Set(symbols.map(s=>s.scope))].length;
+
+  const rows = symbols.map((s,i) => {
+    const initCls = String(s.initialized||'No').toLowerCase()==='yes' ? 'yes' : 'no';
+    const lines   = Array.isArray(s.used_lines) ? s.used_lines.join(', ')||'—' : '—';
+    return `
+      <tr class="sym-row" style="animation-delay:${i*50}ms">
+        <td style="color:var(--text3)">${i+1}</td>
+        <td style="color:var(--text);font-weight:500">${esc(s.identifier)}</td>
+        <td><span class="sym-pill type">${esc(s.type)}</span></td>
+        <td><span class="sym-pill scope">${esc(s.scope)}</span></td>
+        <td style="color:var(--text2)">${s.declared_line}</td>
+        <td><span class="sym-pill ${initCls}">${s.initialized||'No'}</span></td>
+        <td style="color:var(--text3)">${lines}</td>
+      </tr>`;
+  }).join('');
+
+  outputBody.innerHTML = `
+    <div class="sem-summary-bar">
+      <div class="sem-stat"><span class="sem-stat-num">${symbols.length}</span><span class="sem-stat-label">Symbols</span></div>
+      <div class="sem-stat"><span class="sem-stat-num" style="color:var(--green)">${initYes}</span><span class="sem-stat-label">Initialized</span></div>
+      <div class="sem-stat"><span class="sem-stat-num" style="color:var(--amber)">${initNo}</span><span class="sem-stat-label">Uninitialized</span></div>
+      <div class="sem-stat"><span class="sem-stat-num" style="color:var(--cyan)">${scopes}</span><span class="sem-stat-label">Scopes</span></div>
+    </div>
+    <div class="sym-table-wrap" style="overflow:auto">
+      <table class="sym-table">
+        <thead><tr><th>#</th><th>Identifier</th><th>Type</th><th>Scope</th><th>Declared</th><th>Initialized</th><th>Used Lines</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>`;
+}
+
+/* ══════════════════════════════════════════════════════════════
+   RENDER ROUTER
+══════════════════════════════════════════════════════════════ */
+function renderOutput() {
+  clearLoadingInterval();
+  if (state.loading) { renderLoading(); return; }
+  if (!state.data)   { renderPlaceholder(); return; }
+  if (state.data.error) { renderErrorState(state.data.error); return; }
+  if (state.step===1) renderLexical();
+  else if (state.step===2) renderSyntax();
+  else renderSemantic();
+}
+
+/* ══════════════════════════════════════════════════════════════
+   ANALYZE
+══════════════════════════════════════════════════════════════ */
+async function runAnalysis() {
+  state.step=1; state.loading=true; state.ready=false; state.data=null;
+  buildPipeline(); updateControls(); renderOutput();
+
+  try {
+    const res = await fetch('/analyze', {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ code: codeInput.value }),
+    });
+    const data = await res.json();
+    state.data = data;
+    state.ready = !data.error;
+    if (data.error) showToast(data.error);
+  } catch(err) {
+    state.data = { error:'Unable to reach Flask backend. Is the server running?' };
+    showToast(state.data.error);
+  } finally {
+    state.loading = false;
+    buildPipeline(); updateControls(); renderOutput();
+  }
+}
+
+/* ══════════════════════════════════════════════════════════════
+   PRI AI CHATBOT
+══════════════════════════════════════════════════════════════ */
+const priChat = document.getElementById('priChat');
+const priMessages = document.getElementById('priMessages');
+const priInput  = document.getElementById('priInput');
+
+const PRI_KB = {
+  hello:       '👋 Hey! I\'m Pri, your AI compiler guide. Ask me anything about lexical analysis, parsing, or semantic checks!',
+  who:         'I\'m Pri 🤖 — Tokenix\'s built-in compiler assistant. I help you understand what\'s happening at each stage of analysis.',
+  lexical:     '🔍 Lexical analysis is the first phase. It scans your source code and breaks it into <strong>tokens</strong> — the smallest meaningful units like keywords, identifiers, numbers, and operators.',
+  token:       '🏷 A token is the smallest meaningful unit in source code. Examples: <code>int</code> (keyword), <code>x</code> (identifier), <code>5</code> (number), <code>+</code> (operator), <code>;</code> (delimiter).',
+  syntax:      '🌳 Syntax analysis (parsing) takes your token stream and builds a <strong>parse tree</strong> that reflects the grammatical structure of your code. If the grammar rules aren\'t followed, you\'ll get a syntax error.',
+  semantic:    '📋 Semantic analysis checks the <strong>meaning</strong> of your code — are variables declared before use? Are types compatible? It builds the <strong>symbol table</strong> you see in Step 3.',
+  symbol:      '📊 The symbol table stores info about every declared variable: its name, type, scope, whether it\'s initialized, and which lines use it.',
+  phase:       '⚙️ The compiler frontend has 3 stages in Tokenix:<br>1️⃣ Lexical → tokens<br>2️⃣ Syntax → parse tree<br>3️⃣ Semantic → symbol table & validation',
+  error:       '🔴 Errors appear when your code doesn\'t follow language rules. Syntax errors usually mean missing brackets or semicolons. Semantic errors often mean undeclared variables.',
+  keyword:     '🔑 Keywords are reserved words in the language: <code>int, float, if, else, return, while</code>. You can\'t use them as variable names.',
+  identifier:  '📌 Identifiers are names you give to variables or functions: <code>x, result, total, myVariable</code>.',
+  example:     '✅ Try this valid code:<br><code>int x;<br>int y;<br>x = 5;<br>y = x + 3;</code>',
+  help:        '💡 I can explain: lexical analysis, tokens, syntax/parsing, semantic analysis, the symbol table, compiler phases, errors, keywords, identifiers, or show valid code examples. Just ask!',
+};
+
+function priReply(text) {
+  const t = text.toLowerCase();
+  if (t.includes('who') || t.includes('what are you')) return PRI_KB.who;
+  if (t.includes('lexical') || t.includes('tokenize') || t.includes('scanner')) return PRI_KB.lexical;
+  if (t.includes('token'))      return PRI_KB.token;
+  if (t.includes('syntax') || t.includes('parser') || t.includes('parse tree') || t.includes('tree')) return PRI_KB.syntax;
+  if (t.includes('semantic'))   return PRI_KB.semantic;
+  if (t.includes('symbol'))     return PRI_KB.symbol;
+  if (t.includes('phase') || t.includes('stage') || t.includes('step')) return PRI_KB.phase;
+  if (t.includes('error'))      return PRI_KB.error;
+  if (t.includes('keyword'))    return PRI_KB.keyword;
+  if (t.includes('identifier') || t.includes('variable')) return PRI_KB.identifier;
+  if (t.includes('example') || t.includes('sample') || t.includes('valid')) return PRI_KB.example;
+  if (t.includes('hello') || t.includes('hi') || t.includes('hey')) return PRI_KB.hello;
+  if (t.includes('help') || t.includes('what can')) return PRI_KB.help;
+  return '🤔 I\'m not sure about that, but I can explain: <strong>lexical analysis, tokens, syntax parsing, semantic analysis, the symbol table, or compiler phases</strong>. Try asking about one of those!';
+}
+
+function addPriMsg(html, type='bot') {
+  const b = document.createElement('div');
+  b.className = `pri-bubble pri-${type}`;
+  b.innerHTML = html;
+  priMessages.appendChild(b);
+  priMessages.scrollTop = priMessages.scrollHeight;
+}
+
+function sendPri() {
+  const text = priInput.value.trim();
+  if (!text) return;
+  addPriMsg(esc(text), 'user');
+  priInput.value = '';
+
+  // typing indicator
+  const dot = document.createElement('div');
+  dot.className = 'pri-bubble pri-bot';
+  dot.innerHTML = '<div class="typing-dots"><span></span><span></span><span></span></div>';
+  dot.id = 'typingBubble';
+  priMessages.appendChild(dot);
+  priMessages.scrollTop = priMessages.scrollHeight;
+
+  setTimeout(() => {
+    const tb = document.getElementById('typingBubble');
+    if (tb) tb.remove();
+    addPriMsg(priReply(text), 'bot');
+  }, 800 + Math.random()*400);
+}
+
+function togglePri() {
+  priChat.classList.toggle('open');
+}
+
+/* ══════════════════════════════════════════════════════════════
+   INIT
+══════════════════════════════════════════════════════════════ */
+codeInput.value = SAMPLE;
+syncEditor();
+buildPipeline();
+updateControls();
+renderOutput();
+
+// Auto-open Pri with welcome
+setTimeout(() => {
+  togglePri();
+  addPriMsg('✨ Welcome to <strong>Tokenix</strong>! I\'m <strong>Pri</strong>, your AI compiler guide.');
+  setTimeout(() => addPriMsg('💡 <strong>Quick tip:</strong> Click <strong>Analyze</strong> to run all 3 compiler stages, then switch between <strong>Lexical → Syntax → Semantic</strong> to explore the results.'), 900);
+}, 1000);
+
+// Keyboard shortcut: Ctrl+Enter to analyze
+window.addEventListener('keydown', e => {
+  if ((e.ctrlKey||e.metaKey) && e.key==='Enter') { e.preventDefault(); runAnalysis(); }
+});
+</script>
+</body>
+</html>
